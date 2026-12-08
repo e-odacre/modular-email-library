@@ -22,6 +22,8 @@
 // Klaviyo tags there, for example {{ first_name|default:'there' }}.
 
 const KLAVIYO_TAG = /\{\{[^}]*\}\}|\{%[^%]*%\}/;
+// Each Klaviyo tag counts as this many characters toward maxLength, whatever it holds at send time.
+const TAG_STAND_IN = 12;
 // Link text that says nothing to a screen reader reading a list of links.
 const VAGUE_LINK = /^\s*(click here|here|link|this link|click)\s*[.!]?\s*$/i;
 const URL_OK = /^(https?:\/\/|mailto:|tel:|\{\{|\{%|#|\/)/i;
@@ -123,6 +125,10 @@ function specProblems(spec, where) {
   const s = normalize(spec);
   if (!isPlainObject(s) || typeof s.type !== 'string') return [`${where}: spec needs a type`];
   if (!BASE_TYPES.has(s.type)) return [`${where}: unknown type "${s.type}"`];
+  if (s.maxLength !== undefined) {
+    if (s.type !== 'text') problems.push(`${where}: maxLength only works on text`);
+    else if (!Number.isInteger(s.maxLength) || s.maxLength < 1) problems.push(`${where}: maxLength must be a positive whole number`);
+  }
   if (s.type === 'enum' && (!Array.isArray(s.values) || !s.values.length)) problems.push(`${where}: enum needs values`);
   if (s.type === 'list') {
     if (s.of === undefined) problems.push(`${where}: list needs "of"`);
@@ -133,6 +139,16 @@ function specProblems(spec, where) {
     else for (const [k, v] of Object.entries(s.fields)) problems.push(...specProblems(v, `${where}.${k}`));
   }
   return problems;
+}
+
+// Returns null when value fits, or { message, expected } when it is too long.
+function checkMaxLength(value, maxLength) {
+  const counted = value.replace(new RegExp(KLAVIYO_TAG, 'g'), 'x'.repeat(TAG_STAND_IN));
+  if (counted.length <= maxLength) return null;
+  return {
+    message: `is ${counted.length} characters, limit is ${maxLength} (each Klaviyo tag counts as ${TAG_STAND_IN})`,
+    expected: `${maxLength} characters or fewer`,
+  };
 }
 
 function typeName(v) {
@@ -176,6 +192,10 @@ function check(spec, value, path, errors, ctx = {}) {
       if (value.trim() === '' && !s.allowEmpty) return bad('not-empty', 'must not be empty (leave it out instead)', 'non-empty text, or leave the field out');
       if (s.attr && value.includes('"')) {
         return bad('no-double-quote', `contains a double quote, use single quotes (it ends up in an HTML attribute)`, 'the same text with single quotes');
+      }
+      if (s.maxLength !== undefined) {
+        const tooLong = checkMaxLength(value, s.maxLength);
+        if (tooLong) return bad('max-length', tooLong.message, tooLong.expected);
       }
       return value;
     }
@@ -290,4 +310,4 @@ function validateFields(fields, data, ctx = {}, label = '') {
   return { value, errors };
 }
 
-module.exports = { ComponentError, NAMED_TYPES, KLAVIYO_TAG, VAGUE_LINK, issue, check, validateFields, specProblems, normalize, isPlainObject, clone };
+module.exports = { ComponentError, TAG_STAND_IN, checkMaxLength, NAMED_TYPES, KLAVIYO_TAG, VAGUE_LINK, issue, check, validateFields, specProblems, normalize, isPlainObject, clone };

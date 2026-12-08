@@ -12,3 +12,5 @@ published changes. Never include credentials or environment secrets.
 ## Sessions
 
 - [2026-09-25: migration baseline, daisyUI workspace, and local-agent workflow](2026-09-25.md)
+- [2026-12-07: structured validator errors and checkDraft (steps 1-2 of 5)](2026-12-07.md)
+- [2026-12-08: maxLength rule with Klaviyo tag stand-in (step 3, part 1)](2026-12-08.md)

@@ -110,3 +110,26 @@ test('every error is structured: path, rule, message, expected and the readable 
   const [unknown] = run('cta', { label: 'Go', href: '/x', colour: 'red' }).issues;
   assert.deepStrictEqual([unknown.path, unknown.rule, unknown.expected], ['field.colour', 'unknown-field', 'one of: label, href']);
 });
+
+test('maxLength: text that fits passes, text over the limit fails with the count', () => {
+  assert.deepStrictEqual(run({ type: 'text', maxLength: 40 }, 'Summer sale is here').errors, []);
+  const { issues } = run({ type: 'text', maxLength: 10 }, 'Summer sale is here');
+  assert.strictEqual(issues[0].rule, 'max-length');
+  assert.strictEqual(issues[0].message, 'is 19 characters, limit is 10 (each Klaviyo tag counts as 12)');
+  assert.strictEqual(issues[0].expected, '10 characters or fewer');
+});
+
+test('maxLength: each Klaviyo tag counts as 12, whatever it holds', () => {
+  // 12 + ", welcome back" (14) + 3 for "Hi " = 29, though the raw string is 49
+  assert.deepStrictEqual(run({ type: 'text', maxLength: 40 }, "Hi {{ first_name|default:'there' }}, welcome back").errors, []);
+  // 12 + 7 + 12 + 11 = 42
+  const { issues } = run({ type: 'text', maxLength: 40 }, '{{ first_name }}, your {{ product_name }} is waiting');
+  assert.ok(issues[0].message.startsWith('is 42 characters'));
+});
+
+test('specProblems rejects a bad maxLength', () => {
+  assert.deepStrictEqual(specProblems({ type: 'text', maxLength: 40 }, 'f'), []);
+  assert.deepStrictEqual(specProblems({ type: 'text', maxLength: 0 }, 'f'), ['f: maxLength must be a positive whole number']);
+  assert.deepStrictEqual(specProblems({ type: 'text', maxLength: 2.5 }, 'f'), ['f: maxLength must be a positive whole number']);
+  assert.deepStrictEqual(specProblems({ type: 'richtext', maxLength: 40 }, 'f'), ['f: maxLength only works on text']);
+});
