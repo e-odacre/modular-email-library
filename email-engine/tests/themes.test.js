@@ -115,12 +115,12 @@ test('token references: single, multi-part, nested and theme-rooted', () => {
 test('unknown and circular references are errors, not silent blanks', () => {
   const errors = [];
   assert.strictEqual(resolveRef('@colors.nope', { tokens, theme: reference }, 'x', errors), undefined);
-  assert.ok(errors[0].includes('does not exist'));
+  assert.ok(errors[0].text.includes('does not exist'));
 
   const loop = { ...reference, button: { ...reference.button, radius: '@theme.button.radius' } };
   const errors2 = [];
   assert.strictEqual(resolveRef('@theme.button.radius', { tokens, theme: loop }, 'x', errors2), undefined);
-  assert.ok(errors2[0].includes('circular'));
+  assert.ok(errors2[0].text.includes('circular'));
 });
 
 test('typo() reads a level from the tokens and honors overrides', () => {

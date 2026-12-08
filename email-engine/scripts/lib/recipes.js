@@ -52,7 +52,7 @@ function loadRecipes({ fresh = false } = {}) {
 function createBuilder({ vars = createVars(), fresh = false, sections = loadSections({ fresh }), recipes = loadRecipes({ fresh }) } = {}) {
   function run(kind, item, data) {
     const { value, errors } = validateFields(item.fields, data === undefined ? {} : data, {}, '');
-    if (errors.length) throw new RecipeError(`${kind} "${item.id}":\n  ${errors.join('\n  ')}`);
+    if (errors.length) throw new RecipeError(`${kind} "${item.id}":\n  ${errors.map((e) => e.text).join('\n  ')}`);
     const nodes = item.build(value, ctx);
     if (!Array.isArray(nodes)) throw new RecipeError(`${kind} "${item.id}": build() must return a list of nodes`);
     return nodes.flat().filter(Boolean);

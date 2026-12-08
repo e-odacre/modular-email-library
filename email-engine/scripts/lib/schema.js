@@ -139,8 +139,20 @@ function typeName(v) {
   return Array.isArray(v) ? 'a list' : v === null ? 'null' : `a ${typeof v}`;
 }
 
+// One validation problem, as plain data a person or a model can act on.
+//   path      where in the data, e.g. "hero.cta.href"
+//   rule      a stable name for the rule that failed, e.g. "required", "url-scheme"
+//   message   what is wrong, without the path
+//   expected  what would pass
+//   text      the readable line shown today: "<path> <message>"
+function issue(path, rule, message, expected) {
+  return { path, rule, message, expected, text: `${path} ${message}` };
+}
+
+const URL_EXPECTED = 'a URL starting with https://, http://, mailto:, tel:, #, / or a Klaviyo tag';
+
 /**
- * Validates `value` against `spec`. Pushes readable messages to `errors` and returns the coerced value
+ * Validates `value` against `spec`. Pushes issues (see issue() above) to `errors` and returns the coerced value
  * (defaults applied, slots rendered). `ctx.renderSlot(value, accepts)` renders slot content.
  */
 function check(spec, value, path, errors, ctx = {}) {
@@ -148,64 +160,65 @@ function check(spec, value, path, errors, ctx = {}) {
 
   if (value === undefined || value === null) {
     if (s.default !== undefined) return clone(s.default);
-    if (s.required) errors.push(`${path} is required`);
+    if (s.required) errors.push(issue(path, 'required', 'is required', `a ${s.type} value`));
     return undefined;
   }
 
-  const bad = (msg) => {
-    errors.push(`${path} ${msg}`);
+  const bad = (rule, msg, expected) => {
+    errors.push(issue(path, rule, msg, expected));
     return undefined;
   };
 
   switch (s.type) {
     case 'text':
     case 'richtext': {
-      if (typeof value !== 'string') return bad(`must be text, got ${typeName(value)}`);
-      if (value.trim() === '' && !s.allowEmpty) return bad('must not be empty (leave it out instead)');
+      if (typeof value !== 'string') return bad('type', `must be text, got ${typeName(value)}`, 'a string');
+      if (value.trim() === '' && !s.allowEmpty) return bad('not-empty', 'must not be empty (leave it out instead)', 'non-empty text, or leave the field out');
       if (s.attr && value.includes('"')) {
-        return bad(`contains a double quote, use single quotes (it ends up in an HTML attribute)`);
+        return bad('no-double-quote', `contains a double quote, use single quotes (it ends up in an HTML attribute)`, 'the same text with single quotes');
       }
       return value;
     }
     case 'url': {
-      if (typeof value !== 'string' || value.trim() === '') return bad('must be a URL');
-      if (value.includes('"')) return bad(`contains a double quote, use single quotes inside Klaviyo tags`);
-      if (/^\s*javascript:/i.test(value)) return bad('must not be a javascript: URL');
+      if (typeof value !== 'string' || value.trim() === '') return bad('type', 'must be a URL', URL_EXPECTED);
+      if (value.includes('"')) return bad('no-double-quote', `contains a double quote, use single quotes inside Klaviyo tags`, 'the same URL with single quotes');
+      if (/^\s*javascript:/i.test(value)) return bad('url-scheme', 'must not be a javascript: URL', URL_EXPECTED);
       if (!URL_OK.test(value.trim())) {
-        return bad(`must start with https://, http://, mailto:, tel:, #, / or a Klaviyo tag, got "${value}"`);
+        return bad('url-scheme', `must start with https://, http://, mailto:, tel:, #, / or a Klaviyo tag, got "${value}"`, URL_EXPECTED);
       }
       return value;
     }
     case 'number': {
-      if (typeof value !== 'number' || Number.isNaN(value)) return bad(`must be a number, got ${typeName(value)}`);
-      if (s.min !== undefined && value < s.min) return bad(`must be at least ${s.min}`);
-      if (s.max !== undefined && value > s.max) return bad(`must be at most ${s.max}`);
+      if (typeof value !== 'number' || Number.isNaN(value)) return bad('type', `must be a number, got ${typeName(value)}`, 'a number');
+      if (s.min !== undefined && value < s.min) return bad('min', `must be at least ${s.min}`, `a number >= ${s.min}`);
+      if (s.max !== undefined && value > s.max) return bad('max', `must be at most ${s.max}`, `a number <= ${s.max}`);
       return value;
     }
     case 'boolean':
-      return typeof value === 'boolean' ? value : bad(`must be true or false, got ${typeName(value)}`);
+      return typeof value === 'boolean' ? value : bad('type', `must be true or false, got ${typeName(value)}`, 'true or false');
     case 'enum':
-      return s.values.includes(value) ? value : bad(`must be one of ${s.values.join(', ')}, got "${value}"`);
+      return s.values.includes(value) ? value : bad('enum', `must be one of ${s.values.join(', ')}, got "${value}"`, `one of: ${s.values.join(', ')}`);
     case 'alignment':
-      return ['left', 'center', 'right'].includes(value) ? value : bad(`must be left, center or right, got "${value}"`);
+      return ['left', 'center', 'right'].includes(value) ? value : bad('enum', `must be left, center or right, got "${value}"`, 'one of: left, center, right');
     case 'color': {
-      if (typeof value !== 'string') return bad('must be a color');
-      if (value.includes('"')) return bad('contains a double quote');
+      const expected = 'a hex color (#1F2937), rgb(), transparent or a color name';
+      if (typeof value !== 'string') return bad('type', 'must be a color', expected);
+      if (value.includes('"')) return bad('no-double-quote', 'contains a double quote', expected);
       if (HEX.test(value) || /^rgba?\([\d\s.,%]+\)$/i.test(value) || value === 'transparent' || /^[a-z]{3,20}$/i.test(value)) {
         return value;
       }
-      return bad(`must be a hex color, rgb(), transparent or a color name, got "${value}"`);
+      return bad('color', `must be a hex color, rgb(), transparent or a color name, got "${value}"`, expected);
     }
     case 'length':
-      return typeof value === 'string' && LENGTH.test(value.trim()) ? value : bad(`must be a length like 24px, got ${JSON.stringify(value)}`);
+      return typeof value === 'string' && LENGTH.test(value.trim()) ? value : bad('length', `must be a length like 24px, got ${JSON.stringify(value)}`, 'a length like 24px, 50% or 1.5em');
     case 'spacing': {
       const parts = typeof value === 'string' ? value.trim().split(/\s+/) : [];
       return parts.length >= 1 && parts.length <= 4 && parts.every((p) => LENGTH.test(p))
         ? value
-        : bad(`must be 1-4 lengths like "16px 24px", got ${JSON.stringify(value)}`);
+        : bad('spacing', `must be 1-4 lengths like "16px 24px", got ${JSON.stringify(value)}`, '1-4 lengths like "16px 24px"');
     }
     case 'image': {
-      if (!isPlainObject(value)) return bad(`must be an object { src, alt }, got ${typeName(value)}`);
+      if (!isPlainObject(value)) return bad('type', `must be an object { src, alt }, got ${typeName(value)}`, '{ src, alt } or { src, decorative: true }');
       const out = {};
       out.src = check({ type: 'url', required: true }, value.src, `${path}.src`, errors, ctx);
       if (value.decorative === true) {
@@ -215,51 +228,58 @@ function check(spec, value, path, errors, ctx = {}) {
         const before = errors.length;
         out.alt = check({ type: 'text', attr: true, required: true }, value.alt, `${path}.alt`, errors, ctx);
         if (errors.length > before && value.alt === undefined) {
-          errors[errors.length - 1] = `${path}.alt is required, describe the image or set decorative: true if it adds no meaning`;
+          errors[errors.length - 1] = issue(`${path}.alt`, 'required', 'is required, describe the image or set decorative: true if it adds no meaning', 'alt text that describes the image, or decorative: true');
         }
       }
       if (value.href !== undefined) out.href = check('url', value.href, `${path}.href`, errors, ctx);
       if (value.width !== undefined) out.width = check('length', value.width, `${path}.width`, errors, ctx);
       const known = new Set(['src', 'alt', 'decorative', 'href', 'width']);
-      for (const k of Object.keys(value)) if (!known.has(k)) errors.push(`${path}.${k} is not a known image field`);
+      for (const k of Object.keys(value)) {
+        if (!known.has(k)) errors.push(issue(`${path}.${k}`, 'unknown-field', 'is not a known image field', `one of: ${[...known].join(', ')}`));
+      }
       return out;
     }
     case 'cta': {
-      if (!isPlainObject(value)) return bad(`must be an object { label, href }, got ${typeName(value)}`);
+      if (!isPlainObject(value)) return bad('type', `must be an object { label, href }, got ${typeName(value)}`, '{ label, href }');
       if (typeof value.label === 'string' && VAGUE_LINK.test(value.label)) {
-        errors.push(`${path}.label "${value.label.trim()}" is not descriptive link text, say what the link does ("View your order")`);
+        errors.push(issue(`${path}.label`, 'descriptive-link-text', `"${value.label.trim()}" is not descriptive link text, say what the link does ("View your order")`, 'link text that says what the link does, e.g. "View your order"'));
       }
       const out = {
         label: check({ type: 'text', required: true }, value.label, `${path}.label`, errors, ctx),
         href: check({ type: 'url', required: true }, value.href, `${path}.href`, errors, ctx),
       };
-      for (const k of Object.keys(value)) if (k !== 'label' && k !== 'href') errors.push(`${path}.${k} is not a known cta field`);
+      for (const k of Object.keys(value)) {
+        if (k !== 'label' && k !== 'href') errors.push(issue(`${path}.${k}`, 'unknown-field', 'is not a known cta field', 'one of: label, href'));
+      }
       return out;
     }
     case 'list': {
-      if (!Array.isArray(value)) return bad(`must be a list, got ${typeName(value)}`);
-      if (s.min !== undefined && value.length < s.min) return bad(`needs at least ${s.min} item(s), got ${value.length}`);
-      if (s.max !== undefined && value.length > s.max) return bad(`allows at most ${s.max} item(s), got ${value.length}`);
+      if (!Array.isArray(value)) return bad('type', `must be a list, got ${typeName(value)}`, 'a list');
+      if (s.min !== undefined && value.length < s.min) return bad('min-items', `needs at least ${s.min} item(s), got ${value.length}`, `at least ${s.min} item(s)`);
+      if (s.max !== undefined && value.length > s.max) return bad('max-items', `allows at most ${s.max} item(s), got ${value.length}`, `at most ${s.max} item(s)`);
       return value.map((item, i) => check({ ...normalize(s.of), required: true }, item, `${path}[${i}]`, errors, ctx));
     }
     case 'object': {
-      if (!isPlainObject(value)) return bad(`must be an object, got ${typeName(value)}`);
+      if (!isPlainObject(value)) return bad('type', `must be an object, got ${typeName(value)}`, 'an object');
       const out = {};
       for (const [k, sub] of Object.entries(s.fields)) {
         const v = check(sub, value[k], path ? `${path}.${k}` : k, errors, ctx);
         if (v !== undefined) out[k] = v;
       }
+      const known = Object.keys(s.fields);
       for (const k of Object.keys(value)) {
-        if (!(k in s.fields)) errors.push(`${path ? `${path}.` : ''}${k} is not a known field (known: ${Object.keys(s.fields).join(', ') || 'none'})`);
+        if (!(k in s.fields)) {
+          errors.push(issue(`${path ? `${path}.` : ''}${k}`, 'unknown-field', `is not a known field (known: ${known.join(', ') || 'none'})`, known.length ? `one of: ${known.join(', ')}` : 'no fields'));
+        }
       }
       return out;
     }
     case 'slot': {
-      if (!ctx.renderSlot) return bad('slots need a renderer');
+      if (!ctx.renderSlot) return bad('slot', 'slots need a renderer', 'a slot renderer (engine bug, not a data problem)');
       return ctx.renderSlot(value, s.accepts, path);
     }
     default:
-      return bad(`has unknown type "${s.type}"`);
+      return bad('spec', `has unknown type "${s.type}"`, 'a known field type (engine bug, not a data problem)');
   }
 }
 
@@ -270,4 +290,4 @@ function validateFields(fields, data, ctx = {}, label = '') {
   return { value, errors };
 }
 
-module.exports = { ComponentError, NAMED_TYPES, KLAVIYO_TAG, VAGUE_LINK, check, validateFields, specProblems, normalize, isPlainObject, clone };
+module.exports = { ComponentError, NAMED_TYPES, KLAVIYO_TAG, VAGUE_LINK, issue, check, validateFields, specProblems, normalize, isPlainObject, clone };

@@ -5,7 +5,8 @@ const { check, validateFields, specProblems } = require('../scripts/lib/schema')
 const run = (spec, value, ctx) => {
   const errors = [];
   const out = check(spec, value, 'field', errors, ctx);
-  return { out, errors };
+  // Old assertions compare the readable line, so they prove the text Laravel shows has not changed.
+  return { out, errors: errors.map((e) => e.text), issues: errors };
 };
 
 test('required fields report a readable error, optional fields do not', () => {
@@ -91,11 +92,21 @@ test('slots go through the renderer and can be checked for what they accept', ()
 
 test('validateFields collects every problem at once', () => {
   const { errors } = validateFields({ a: { type: 'text', required: true }, b: { type: 'url', required: true } }, {});
-  assert.deepStrictEqual(errors, ['a is required', 'b is required']);
+  assert.deepStrictEqual(errors.map((e) => e.text), ['a is required', 'b is required']);
 });
 
 test('specProblems flags unknown types and malformed specs', () => {
   assert.ok(specProblems('nope', 'x')[0].includes('unknown type'));
   assert.ok(specProblems({ type: 'enum' }, 'x')[0].includes('needs values'));
   assert.deepStrictEqual(specProblems({ type: 'list', of: 'products' }, 'x'), []);
+});
+
+test('every error is structured: path, rule, message, expected and the readable text', () => {
+  const [missing] = run({ type: 'text', required: true }, undefined).issues;
+  assert.deepStrictEqual(missing, { path: 'field', rule: 'required', message: 'is required', expected: 'a text value', text: 'field is required' });
+  const [scheme] = run('url', 'shop now').issues;
+  assert.strictEqual(scheme.rule, 'url-scheme');
+  assert.match(scheme.expected, /https:\/\//);
+  const [unknown] = run('cta', { label: 'Go', href: '/x', colour: 'red' }).issues;
+  assert.deepStrictEqual([unknown.path, unknown.rule, unknown.expected], ['field.colour', 'unknown-field', 'one of: label, href']);
 });

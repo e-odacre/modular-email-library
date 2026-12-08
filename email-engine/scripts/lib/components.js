@@ -8,10 +8,14 @@
 // A component is described as a node when it is data rather than a call: { component, variant, data, settings }.
 // Slots (fields of type "slot") take nodes, so layouts compose other components without any template glue.
 const nunjucks = require('nunjucks');
-const { ComponentError, validateFields } = require('./schema');
+const { ComponentError, validateFields, issue } = require('./schema');
 const { resolveSettings, responsiveClasses } = require('./style');
 
 const MAX_DEPTH = 16;
+
+// A component's own validate() hook returns plain strings. Wrap them so every error has the same shape.
+// The path is empty because the hook writes the field name into its message ("alias ... must be ...").
+const hookIssue = (text) => ({ ...issue('', 'component', text, 'see the component docs'), text });
 
 function createComponentApi({ env, registry, tokens, theme = null }) {
   // How many components are being rendered inside one another right now. Templates call c() and cn() themselves,
@@ -27,8 +31,8 @@ function createComponentApi({ env, registry, tokens, theme = null }) {
 
       const ctx = { renderSlot: (value, accepts, path) => renderSlot(value, accepts, path, entry) };
       const { value, errors } = validateFields(entry.meta.fields, data, ctx);
-      if (!errors.length && entry.meta.validate) errors.push(...(entry.meta.validate(value, s) || []));
-      if (errors.length) throw new ComponentError(`component "${entry.id}":\n  ${errors.join('\n  ')}`);
+      if (!errors.length && entry.meta.validate) errors.push(...(entry.meta.validate(value, s) || []).map(hookIssue));
+      if (errors.length) throw new ComponentError(`component "${entry.id}":\n  ${errors.map((e) => e.text).join('\n  ')}`);
 
       return env.render(entry.templatePath, {
         data: value,

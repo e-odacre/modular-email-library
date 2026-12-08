@@ -8,7 +8,7 @@
 // reads the active theme, and parts combine: "1px solid @colors.border". References can point at other references
 // (a theme's "@radius.pill"), so a theme picks which color or radius role a component uses without carrying any
 // brand values of its own.
-const { ComponentError, check } = require('./schema');
+const { ComponentError, issue, check } = require('./schema');
 const { getPath } = require('./tokens');
 
 const MAX_REF_DEPTH = 6;
@@ -23,7 +23,7 @@ function lookup(ref, { tokens, theme }) {
 function resolveRef(value, ctx, where, errors, depth = 0) {
   if (typeof value !== 'string' || !value.includes('@')) return value;
   if (depth > MAX_REF_DEPTH) {
-    errors.push(`${where} has references nested more than ${MAX_REF_DEPTH} deep, is one circular? (${value})`);
+    errors.push(issue(where, 'token-ref', `has references nested more than ${MAX_REF_DEPTH} deep, is one circular? (${value})`, 'a token reference that resolves within a few steps'));
     return undefined;
   }
   let failed = false;
@@ -31,7 +31,7 @@ function resolveRef(value, ctx, where, errors, depth = 0) {
     if (!REF.test(part)) return part;
     const found = lookup(part.slice(1), ctx);
     if (typeof found !== 'string') {
-      errors.push(`${where} refers to token "${part}", which does not exist`);
+      errors.push(issue(where, 'token-ref', `refers to token "${part}", which does not exist`, 'a token path that exists in the brand tokens or theme'));
       failed = true;
       return part;
     }
@@ -54,7 +54,7 @@ function resolveSettings(entry, { variant, theme, settings = {}, tokens }) {
   const errors = [];
   for (const key of Object.keys(settings)) {
     if (!(key in meta.settings)) {
-      errors.push(`setting "${key}" is not a known setting (known: ${Object.keys(meta.settings).join(', ') || 'none'})`);
+      errors.push(issue(`setting "${key}"`, 'unknown-field', `is not a known setting (known: ${Object.keys(meta.settings).join(', ') || 'none'})`, `one of: ${Object.keys(meta.settings).join(', ') || 'none'}`));
     }
   }
 
@@ -69,7 +69,7 @@ function resolveSettings(entry, { variant, theme, settings = {}, tokens }) {
     if (out !== undefined) resolved[key] = out;
   }
 
-  if (errors.length) throw new ComponentError(`component "${id}" (variant ${chosen}):\n  ${errors.join('\n  ')}`);
+  if (errors.length) throw new ComponentError(`component "${id}" (variant ${chosen}):\n  ${errors.map((e) => e.text).join('\n  ')}`);
   return { variant: chosen, s: resolved };
 }
 
