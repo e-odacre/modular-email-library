@@ -113,7 +113,8 @@ if (require.main === module) {
     const data = await execute(JSON.parse(input));
     process.stdout.write(JSON.stringify({ ok: true, data }));
   })().catch(error => {
-    process.stdout.write(JSON.stringify({ ok: false, error: { message: error.message, status: error.status || 422 } }));
+    // issues: structured draft problems (see checkDraft), for tools that fix drafts. Laravel reads only message.
+    process.stdout.write(JSON.stringify({ ok: false, error: { message: error.message, status: error.status || 422, ...(error.issues ? { issues: error.issues } : {}) } }));
     process.exitCode = 1;
   });
 }

@@ -8,6 +8,9 @@ const { loadCollection } = require('./brand-collection');
 const { listThemes } = require('./themes');
 const { createEnv, renderRecipe } = require('./render');
 const { runChecks } = require('./checks');
+const { loadRegistry } = require('./registry');
+const { createBuilder } = require('./recipes');
+const { issue, validateFields, isPlainObject } = require('./schema');
 const DIRECTORY = path.join(ROOT, 'drafts');
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -45,8 +48,71 @@ function validateDraft(draft) {
   return draft;
 }
 
+// Checks a draft's content before anything renders, and returns every problem at once (an empty list means it passed).
+// Each problem is a schema issue plus `block`, which says where in the draft file to fix it:
+//   { index, component }  a nodes draft: draft.nodes[index]. path is inside that node, e.g. "data.headline"
+//   { recipe }            a recipe draft whose data failed: path is inside draft.data, e.g. "hero.headline"
+// For a recipe draft whose data passes, the recipe builds its nodes (data only, nothing renders) and those are
+// checked like a nodes draft. Component validate() hooks still run at render time, because they need settings.
+function checkDraft(draft, { registry = loadRegistry(), builder = createBuilder() } = {}) {
+  const issues = [];
+  let nodes = draft.nodes;
+  if (draft.recipe) {
+    const block = { recipe: draft.recipe };
+    const recipe = builder.recipes.get(draft.recipe);
+    if (!recipe) {
+      return [{ block, ...issue('recipe', 'unknown-recipe', `"${draft.recipe}" is not a recipe`, `one of: ${[...builder.recipes.keys()].join(', ')}`) }];
+    }
+    const { errors } = validateFields(recipe.fields, draft.data, {}, '');
+    if (errors.length) return errors.map((e) => ({ block, ...e }));
+    nodes = builder.recipe(draft.recipe, draft.data);
+  }
+  nodes.forEach((node, index) => {
+    const block = { index, component: isPlainObject(node) && typeof node.component === 'string' ? node.component : null };
+    checkNode(node, '', block, issues, registry);
+  });
+  return issues;
+}
+
+// Checks one node and, through its slots, every node inside it. `where` is the path to this node inside its block
+// ('' for the block itself, 'data.columns[1]' for a child). Child problems keep the top-level block.
+function checkNode(node, where, block, issues, registry, accepts) {
+  const at = (field) => (where ? `${where}.${field}` : field);
+  if (!isPlainObject(node) || typeof node.component !== 'string') {
+    issues.push({ block, ...issue(where || 'node', 'node-shape', 'must be a { component, data } node', '{ "component": "content/text", "data": { ... } }') });
+    return;
+  }
+  if (!registry.has(node.component)) {
+    issues.push({ block, ...issue(at('component'), 'unknown-component', `"${node.component}" is not a component`, 'a component id from the inventory, e.g. content/text') });
+    return;
+  }
+  const entry = registry.get(node.component);
+  if (accepts && entry.meta.level !== accepts) {
+    issues.push({ block, ...issue(at('component'), 'slot-level', `"${entry.id}" is ${entry.meta.level}-level, this slot takes ${accepts}-level components`, `a ${accepts}-level component`) });
+    return;
+  }
+  // Instead of rendering slot content, check each child node and hand back an empty string.
+  const renderSlot = (value, childAccepts, path) => {
+    const parts = Array.isArray(value) ? value : [value];
+    parts.forEach((part, i) => {
+      if (typeof part !== 'string') checkNode(part, Array.isArray(value) ? `${path}[${i}]` : path, block, issues, registry, childAccepts);
+    });
+    return '';
+  };
+  const { errors } = validateFields(entry.meta.fields, node.data === undefined ? {} : node.data, { renderSlot }, at('data'));
+  issues.push(...errors.map((e) => ({ block, ...e })));
+}
+
+// One readable line per issue, so the thrown message stays plain text for Laravel and the Builds page.
+function issueLine({ block, text }) {
+  const where = block.recipe ? `recipe "${block.recipe}" data` : `nodes[${block.index}]${block.component ? ` (${block.component})` : ''}`;
+  return `${where}: ${text.trim()}`;
+}
+
 async function renderDraft(draft, { theme = draft.theme || 'minimal', mode = 'draft' } = {}) {
   validateDraft(draft);
+  const issues = checkDraft(draft);
+  if (issues.length) throw Object.assign(new Error(issues.map(issueLine).join('\n')), { status: 422, issues });
   if (!listThemes().includes(theme)) throw new Error('Unknown style.');
   if (!['draft', 'production'].includes(mode)) throw new Error('Unknown export mode.');
   const productionBrand = listBrands().includes(draft.brand);
@@ -73,4 +139,4 @@ async function renderDraft(draft, { theme = draft.theme || 'minimal', mode = 'dr
   return { html: result.html, mjml: result.mjml, bytes: Buffer.byteLength(result.html), brand: draft.brand, theme, mode, diagnostics: { errors, warnings } };
 }
 
-module.exports = { listDrafts, readDraft, validateDraft, renderDraft };
+module.exports = { listDrafts, readDraft, validateDraft, checkDraft, renderDraft };
