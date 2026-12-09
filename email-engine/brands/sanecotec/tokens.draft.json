@@ -10,6 +10,9 @@
     "brand":  {
                   "name":  "SanEcoTec"
               },
+    "links":  {
+                  "allowedHosts":  "sanecotec.com"
+              },
     "colors":  {
                    "primary":  "#124C67",
                    "primaryText":  "#FEFFFE",

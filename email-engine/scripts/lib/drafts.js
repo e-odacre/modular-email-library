@@ -52,9 +52,17 @@ function validateDraft(draft) {
 // Each problem is a schema issue plus `block`, which says where in the draft file to fix it:
 //   { index, component }  a nodes draft: draft.nodes[index]. path is inside that node, e.g. "data.headline"
 //   { recipe }            a recipe draft whose data failed: path is inside draft.data, e.g. "hero.headline"
+// The brand's allowed link hosts, from "links.allowedHosts" in its token file ("a.com, b.com").
+// A draft with no brand gets null, and the host rule is skipped (unit tests build drafts without one).
+function allowedHostsFor(brand) {
+  if (typeof brand !== 'string') return null;
+  const { tokens } = listBrands().includes(brand) ? loadBrand(brand) : loadCollection(brand);
+  return tokens.links.allowedHosts.split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
+}
+
 // For a recipe draft whose data passes, the recipe builds its nodes (data only, nothing renders) and those are
 // checked like a nodes draft. Component validate() hooks still run at render time, because they need settings.
-function checkDraft(draft, { registry = loadRegistry(), builder = createBuilder() } = {}) {
+function checkDraft(draft, { registry = loadRegistry(), builder = createBuilder(), allowedHosts = allowedHostsFor(draft.brand) } = {}) {
   const issues = [];
   let nodes = draft.nodes;
   if (draft.recipe) {
@@ -63,20 +71,20 @@ function checkDraft(draft, { registry = loadRegistry(), builder = createBuilder(
     if (!recipe) {
       return [{ block, ...issue('recipe', 'unknown-recipe', `"${draft.recipe}" is not a recipe`, `one of: ${[...builder.recipes.keys()].join(', ')}`) }];
     }
-    const { errors } = validateFields(recipe.fields, draft.data, {}, '');
+    const { errors } = validateFields(recipe.fields, draft.data, { allowedHosts }, '');
     if (errors.length) return errors.map((e) => ({ block, ...e }));
     nodes = builder.recipe(draft.recipe, draft.data);
   }
   nodes.forEach((node, index) => {
     const block = { index, component: isPlainObject(node) && typeof node.component === 'string' ? node.component : null };
-    checkNode(node, '', block, issues, registry);
+    checkNode(node, '', block, issues, registry, allowedHosts);
   });
   return issues;
 }
 
 // Checks one node and, through its slots, every node inside it. `where` is the path to this node inside its block
 // ('' for the block itself, 'data.columns[1]' for a child). Child problems keep the top-level block.
-function checkNode(node, where, block, issues, registry, accepts) {
+function checkNode(node, where, block, issues, registry, allowedHosts, accepts) {
   const at = (field) => (where ? `${where}.${field}` : field);
   if (!isPlainObject(node) || typeof node.component !== 'string') {
     issues.push({ block, ...issue(where || 'node', 'node-shape', 'must be a { component, data } node', '{ "component": "content/text", "data": { ... } }') });
@@ -95,11 +103,11 @@ function checkNode(node, where, block, issues, registry, accepts) {
   const renderSlot = (value, childAccepts, path) => {
     const parts = Array.isArray(value) ? value : [value];
     parts.forEach((part, i) => {
-      if (typeof part !== 'string') checkNode(part, Array.isArray(value) ? `${path}[${i}]` : path, block, issues, registry, childAccepts);
+      if (typeof part !== 'string') checkNode(part, Array.isArray(value) ? `${path}[${i}]` : path, block, issues, registry, allowedHosts, childAccepts);
     });
     return '';
   };
-  const { errors } = validateFields(entry.meta.fields, node.data === undefined ? {} : node.data, { renderSlot }, at('data'));
+  const { errors } = validateFields(entry.meta.fields, node.data === undefined ? {} : node.data, { renderSlot, allowedHosts }, at('data'));
   issues.push(...errors.map((e) => ({ block, ...e })));
 }
 

@@ -64,6 +64,7 @@ test('a fully real brand passes', () => {
   brand.logo.href = 'https://acme.test';
   brand.images.hero = 'https://cdn.acme.test/hero.png';
   brand.dark.logoUrl = 'https://cdn.acme.test/logo-dark.png';
+  brand.links.allowedHosts = 'acme.test';
   assert.deepStrictEqual(validateTokens('acme', brand, reference), { errors: [], placeholderIssues: [] });
 });
 

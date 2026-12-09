@@ -24,6 +24,9 @@
   "brand": {
     "name": "Placeholder Brand"
   },
+  "links": {
+    "allowedHosts": "example.com, placehold.co"
+  },
   "colors": {
     "primary": "#1F2937",
     "primaryText": "#FFFFFF",
