@@ -4,8 +4,8 @@ module.exports = {
   level: 'section',
 
   fields: {
-    heading: { type: 'text', required: true },
-    subheading: 'text',
+    heading: { type: 'text', required: true, maxLength: 40 },
+    subheading: { type: 'text', maxLength: 120 },
     cta: 'cta',
     image: 'url',
   },

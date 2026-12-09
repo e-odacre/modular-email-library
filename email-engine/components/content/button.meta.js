@@ -4,7 +4,7 @@ module.exports = {
   level: 'content',
 
   fields: {
-    label: { type: 'text', required: true },
+    label: { type: 'text', required: true, maxLength: 28 },
     href: { type: 'url', required: true },
   },
 

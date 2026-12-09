@@ -4,7 +4,7 @@ module.exports = {
   level: 'content',
 
   fields: {
-    label: { type: 'text', required: true },
+    label: { type: 'text', required: true, maxLength: 28 },
     href: { type: 'url', required: true },
   },
 
@@ -33,7 +33,6 @@ module.exports = {
     for (const key of ['width', 'height', 'radius']) {
       if (!/px$/.test(s[key]) && s[key] !== '0') errors.push(`setting "${key}" must be in px (VML needs fixed sizes), got ${s[key]}`);
     }
-    if (data.label.length > 28) errors.push('label is too long for a fixed-width button, keep it under 28 characters');
     return errors;
   },
 

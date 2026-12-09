@@ -41,8 +41,8 @@ const PRODUCT = {
   type: 'object',
   fields: {
     image: { type: 'image', required: true },
-    name: { type: 'text', required: true },
-    description: 'text',
+    name: { type: 'text', required: true, maxLength: 40 },
+    description: { type: 'text', maxLength: 80 },
     price: 'text',
     salePrice: 'text',
     discount: 'text',
@@ -86,7 +86,7 @@ const NAMED_TYPES = {
   listItems: { type: 'list', of: 'text' },
   button: {
     type: 'object',
-    fields: { label: { type: 'text', required: true }, href: { type: 'url', required: true }, style: { type: 'enum', values: ['primary', 'secondary'], default: 'primary' } },
+    fields: { label: { type: 'text', required: true, maxLength: 28 }, href: { type: 'url', required: true }, style: { type: 'enum', values: ['primary', 'secondary'], default: 'primary' } },
   },
   buttons: { type: 'list', of: 'button' },
   socialLink: {
@@ -265,7 +265,7 @@ function check(spec, value, path, errors, ctx = {}) {
         errors.push(issue(`${path}.label`, 'descriptive-link-text', `"${value.label.trim()}" is not descriptive link text, say what the link does ("View your order")`, 'link text that says what the link does, e.g. "View your order"'));
       }
       const out = {
-        label: check({ type: 'text', required: true }, value.label, `${path}.label`, errors, ctx),
+        label: check({ type: 'text', required: true, maxLength: 28 }, value.label, `${path}.label`, errors, ctx),
         href: check({ type: 'url', required: true }, value.href, `${path}.href`, errors, ctx),
       };
       for (const k of Object.keys(value)) {

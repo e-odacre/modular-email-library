@@ -7,8 +7,8 @@ module.exports = {
 
   fields: {
     eyebrow: 'text',
-    headline: { type: 'text', required: true },
-    description: 'text',
+    headline: { type: 'text', required: true, maxLength: 40 },
+    description: { type: 'text', maxLength: 120 },
     cta: 'cta',
     image: { type: 'image', required: true },
   },
