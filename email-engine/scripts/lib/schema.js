@@ -26,7 +26,7 @@ const KLAVIYO_TAG = /\{\{[^}]*\}\}|\{%[^%]*%\}/;
 const TAG_STAND_IN = 12;
 // Link text that says nothing to a screen reader reading a list of links.
 const VAGUE_LINK = /^\s*(click here|here|link|this link|click)\s*[.!]?\s*$/i;
-const URL_OK = /^(https?:\/\/|mailto:|tel:|\{\{|\{%|#|\/)/i;
+const URL_OK = /^(https?:\/\/|mailto:|tel:|\{\{|\{%|#)/i;
 const HEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const LENGTH = /^-?\d+(\.\d+)?(px|%|em)?$/;
 
@@ -151,6 +151,23 @@ function checkMaxLength(value, maxLength) {
   };
 }
 
+// Returns null when the URL is allowed, or { message, expected } when its host is not on the brand's list.
+// allowedHosts is a lowercase list like ['sanecotec.com']. Subdomains pass (shop.sanecotec.com); lookalikes do
+// not (evilsanecotec.com, sanecotec.com.evil.biz). mailto:, tel:, # and a link that IS a Klaviyo tag stay allowed.
+// A tag later in the link ({{ email }} in the query) does not skip the check: the host is still read.
+function checkLinkHost(url, allowedHosts) {
+  if (/^(mailto:|tel:|#)/i.test(url) || /^(\{\{|\{%)/.test(url)) return null;
+  const expected = `a link on one of: ${allowedHosts.join(', ')}`;
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return { message: `has no host that can be read, got "${url}"`, expected };
+  }
+  if (allowedHosts.some((h) => host === h || host.endsWith('.' + h))) return null;
+  return { message: `host "${host}" is not on this brand's allowed list`, expected };
+}
+
 function typeName(v) {
   return Array.isArray(v) ? 'a list' : v === null ? 'null' : `a ${typeof v}`;
 }
@@ -165,7 +182,7 @@ function issue(path, rule, message, expected) {
   return { path, rule, message, expected, text: `${path} ${message}` };
 }
 
-const URL_EXPECTED = 'a URL starting with https://, http://, mailto:, tel:, #, / or a Klaviyo tag';
+const URL_EXPECTED = 'a URL starting with https://, http://, mailto:, tel:, # or a Klaviyo tag';
 
 /**
  * Validates `value` against `spec`. Pushes issues (see issue() above) to `errors` and returns the coerced value
@@ -204,7 +221,12 @@ function check(spec, value, path, errors, ctx = {}) {
       if (value.includes('"')) return bad('no-double-quote', `contains a double quote, use single quotes inside Klaviyo tags`, 'the same URL with single quotes');
       if (/^\s*javascript:/i.test(value)) return bad('url-scheme', 'must not be a javascript: URL', URL_EXPECTED);
       if (!URL_OK.test(value.trim())) {
-        return bad('url-scheme', `must start with https://, http://, mailto:, tel:, #, / or a Klaviyo tag, got "${value}"`, URL_EXPECTED);
+        const relative = value.trim().startsWith('/') ? ' (a /path link goes nowhere in an inbox, use the full https:// link)' : '';
+        return bad('url-scheme', `must start with https://, http://, mailto:, tel:, # or a Klaviyo tag, got "${value}"${relative}`, URL_EXPECTED);
+      }
+      if (ctx.allowedHosts) {
+        const offList = checkLinkHost(value.trim(), ctx.allowedHosts);
+        if (offList) return bad('link-host', offList.message, offList.expected);
       }
       return value;
     }
@@ -310,4 +332,4 @@ function validateFields(fields, data, ctx = {}, label = '') {
   return { value, errors };
 }
 
-module.exports = { ComponentError, TAG_STAND_IN, checkMaxLength, NAMED_TYPES, KLAVIYO_TAG, VAGUE_LINK, issue, check, validateFields, specProblems, normalize, isPlainObject, clone };
+module.exports = { ComponentError, TAG_STAND_IN, checkMaxLength, checkLinkHost, NAMED_TYPES, KLAVIYO_TAG, VAGUE_LINK, issue, check, validateFields, specProblems, normalize, isPlainObject, clone };

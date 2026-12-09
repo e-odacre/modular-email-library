@@ -90,7 +90,7 @@ test('dark-mode classes only go on blocks that sit on the brand surface or backg
 
 test('content components validate their own rules', () => {
   const bad = (id, data, re) => assert.throws(() => render(id, data), re);
-  bad('content/link', { label: 'click here', href: '/x' }, /not descriptive link text/);
+  bad('content/link', { label: 'click here', href: 'https://a.test/x' }, /not descriptive link text/);
   bad('content/social-links', { links: [{ network: 'tiktok', href: 'https://t.test' }] }, /no built-in icon/);
   bad('content/logo', { src: 'https://a.test/l.png' }, /alt is required/);
   bad('content/image', { image: { src: 'https://a.test/i.png' } }, /image\.alt is required/);

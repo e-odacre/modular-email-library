@@ -25,7 +25,7 @@
     "name": "Placeholder Brand"
   },
   "links": {
-    "allowedHosts": "example.com, placehold.co"
+    "allowedHosts": "example.com, placehold.co, instagram.com, facebook.com"
   },
   "colors": {
     "primary": "#1F2937",

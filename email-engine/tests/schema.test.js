@@ -28,13 +28,14 @@ test('attr text rejects double quotes, plain text allows them', () => {
   assert.ok(run({ type: 'text', attr: true }, 'a "b"').errors[0].includes('double quote'));
 });
 
-test('urls: http(s), mailto, tel, anchors, paths and Klaviyo tags pass; javascript: and double quotes fail', () => {
-  for (const ok of ['https://a.test/x', 'mailto:a@b.test', 'tel:+15551234', '#top', '/shop', '{{ organization.url }}', "{{ x|default:'y' }}"]) {
+test('urls: http(s), mailto, tel, anchors and Klaviyo tags pass; javascript:, /paths and double quotes fail', () => {
+  for (const ok of ['https://a.test/x', 'mailto:a@b.test', 'tel:+15551234', '#top', '{{ organization.url }}', "{{ x|default:'y' }}"]) {
     assert.deepStrictEqual(run('url', ok).errors, [], ok);
   }
   assert.ok(run('url', 'javascript:alert(1)').errors[0].includes('javascript'));
   assert.ok(run('url', 'https://a.test/"x').errors[0].includes('double quote'));
   assert.ok(run('url', 'shop now').errors[0].includes('must start with'));
+  assert.ok(run('url', '/shop').errors[0].includes('goes nowhere in an inbox'));
   assert.ok(run('url', '{{ x|default:"y" }}').errors[0].includes('double quote'));
 });
 
@@ -47,7 +48,7 @@ test('images need alt text unless they are marked decorative', () => {
 });
 
 test('objects reject unknown keys and list them', () => {
-  const { errors } = run('cta', { label: 'Go', href: '/x', colour: 'red' });
+  const { errors } = run('cta', { label: 'Go', href: 'https://a.test/x', colour: 'red' });
   assert.ok(errors.some((e) => e.includes('colour is not a known cta field')));
 });
 
@@ -107,7 +108,7 @@ test('every error is structured: path, rule, message, expected and the readable 
   const [scheme] = run('url', 'shop now').issues;
   assert.strictEqual(scheme.rule, 'url-scheme');
   assert.match(scheme.expected, /https:\/\//);
-  const [unknown] = run('cta', { label: 'Go', href: '/x', colour: 'red' }).issues;
+  const [unknown] = run('cta', { label: 'Go', href: 'https://a.test/x', colour: 'red' }).issues;
   assert.deepStrictEqual([unknown.path, unknown.rule, unknown.expected], ['field.colour', 'unknown-field', 'one of: label, href']);
 });
 
@@ -132,4 +133,24 @@ test('specProblems rejects a bad maxLength', () => {
   assert.deepStrictEqual(specProblems({ type: 'text', maxLength: 0 }, 'f'), ['f: maxLength must be a positive whole number']);
   assert.deepStrictEqual(specProblems({ type: 'text', maxLength: 2.5 }, 'f'), ['f: maxLength must be a positive whole number']);
   assert.deepStrictEqual(specProblems({ type: 'richtext', maxLength: 40 }, 'f'), ['f: maxLength only works on text']);
+});
+
+test('link hosts: allowed hosts and their subdomains pass, mailto/tel/#/Klaviyo links are not checked', () => {
+  const ctx = { allowedHosts: ['sanecotec.com'] };
+  for (const ok of ['https://sanecotec.com/products', 'https://shop.sanecotec.com', 'https://SaneCoTec.com', 'mailto:hi@x.test', 'tel:+15551234', '#top', '{{ unsubscribe_url }}', "{% if x %}https://other.test{% endif %}"]) {
+    assert.deepStrictEqual(run('url', ok, ctx).errors, [], ok);
+  }
+  // No list (a draft without a brand, or component previews): the host is not checked.
+  assert.deepStrictEqual(run('url', 'https://shop-deals.biz').errors, []);
+});
+
+test('link hosts: other hosts and lookalikes fail with the allowed list', () => {
+  const ctx = { allowedHosts: ['sanecotec.com'] };
+  const [issue] = run('url', 'https://shop-deals.biz/sale', ctx).issues;
+  assert.deepStrictEqual([issue.rule, issue.message, issue.expected], ['link-host', 'host "shop-deals.biz" is not on this brand\'s allowed list', 'a link on one of: sanecotec.com']);
+  for (const bad of ['https://evilsanecotec.com', 'https://sanecotec.com.evil.biz', 'https://evil.biz/?to={{ email }}']) {
+    assert.strictEqual(run('url', bad, ctx).issues[0]?.rule, 'link-host', bad);
+  }
+  // Image addresses are URL fields too, so they are checked.
+  assert.strictEqual(run('image', { src: 'https://cdn.evil.biz/i.png', alt: 'A shirt' }, ctx).issues[0].rule, 'link-host');
 });
