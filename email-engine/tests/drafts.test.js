@@ -23,8 +23,7 @@ test('draft collections build from nodes without passing production validation',
   await assert.rejects(renderDraft(draft, { mode: 'production' }), /complete real brand/);
 });
 test('incomplete compositions and invalid draft IDs fail checks', async () => {
-  const result = await renderDraft({ title: 'Invalid email', brand: 'placeholder', nodes: [{ component: 'hero/text-only', data: { headline: 'Draft' } }] });
-  assert.ok(result.diagnostics.errors.some(error => error.includes('unsubscribe')));
+  await assert.rejects(renderDraft({ title: 'Invalid email', brand: 'placeholder', nodes: [{ component: 'hero/text-only', data: { headline: 'Draft' } }] }), /nodes\[1\]: nodes has no email footer/);
   assert.throws(() => validateDraft({ title: 'Missing content', brand: 'placeholder' }), /either a recipe/);
   assert.throws(() => validateDraft({ title: 'Bad path', brand: '../tokens/placeholder', nodes: [{}] }), /valid brand/);
   await assert.rejects(execute({ operation: 'render', kind: 'draft', id: '../../.env' }), /Unknown draft/);

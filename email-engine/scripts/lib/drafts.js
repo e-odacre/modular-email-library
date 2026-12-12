@@ -60,6 +60,26 @@ function allowedHostsFor(brand) {
   return tokens.links.allowedHosts.split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
 }
 
+function checkFooterLast(nodes) {
+  const footerIndex = nodes.findIndex(block => block?.component === 'email/footer');
+
+  if (footerIndex === -1) {
+    return [{
+      block: { index: nodes.length, component: null },
+      ...issue('nodes', 'footer-missing', 'has no email footer', 'an email/footer block as the last block'),
+    }];
+  }
+
+  if (footerIndex !== nodes.length - 1) {
+    return [{
+      block: { index: footerIndex, component: 'email/footer' },
+      ...issue(`nodes[${footerIndex}]`, 'footer-last', 'is the footer, but it must be the last block', `move this block to nodes[${nodes.length - 1}]`),
+    }];
+  }
+
+  return [];
+}
+
 // For a recipe draft whose data passes, the recipe builds its nodes (data only, nothing renders) and those are
 // checked like a nodes draft. Component validate() hooks still run at render time, because they need settings.
 function checkDraft(draft, { registry = loadRegistry(), builder = createBuilder(), allowedHosts = allowedHostsFor(draft.brand) } = {}) {
@@ -79,6 +99,7 @@ function checkDraft(draft, { registry = loadRegistry(), builder = createBuilder(
     const block = { index, component: isPlainObject(node) && typeof node.component === 'string' ? node.component : null };
     checkNode(node, '', block, issues, registry, allowedHosts);
   });
+  issues.push(...checkFooterLast(nodes));
   return issues;
 }
 

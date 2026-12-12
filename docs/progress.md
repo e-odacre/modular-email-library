@@ -16,3 +16,4 @@ published changes. Never include credentials or environment secrets.
 - [2026-12-08: maxLength rule with Klaviyo tag stand-in (step 3, part 1)](2026-12-08.md)
 - [2026-12-09: text length caps (goal 2) and allowed link hosts (goal 3)](2026-12-09.md)
 - [2026-12-10: step and goal numbering, then goal 4 footer rule](2026-12-10.md)
+- [2026-12-12: footer present and last (goal 4)](2026-12-12.md)

@@ -7,7 +7,22 @@ const { spawnSync } = require('node:child_process');
 const { checkDraft, renderDraft } = require('../scripts/lib/drafts');
 const { ROOT } = require('../scripts/lib/paths');
 
-const draft = (nodes) => ({ title: 'Rules test', brand: 'placeholder', nodes });
+// A footer is added last so each test is only about its own bad blocks.
+const draft = (nodes) => ({ title: 'Rules test', brand: 'placeholder', nodes: [...nodes, { component: 'email/footer' }] });
+
+test('a draft with no footer is refused, pointing at the slot where it belongs', () => {
+  const issues = checkDraft({ title: 'Rules test', brand: 'placeholder', nodes: [{ component: 'email/header' }] });
+  assert.deepEqual(issues.map(i => [i.block.index, i.block.component, i.rule]), [[1, null, 'footer-missing']]);
+});
+
+test('a footer that is not last is refused, pointing at the footer', () => {
+  const issues = checkDraft({ title: 'Rules test', brand: 'placeholder', nodes: [{ component: 'email/footer' }, { component: 'email/header' }] });
+  assert.deepEqual(issues.map(i => [i.block.index, i.block.component, i.rule, i.expected]), [[0, 'email/footer', 'footer-last', 'move this block to nodes[1]']]);
+});
+
+test('a footer that is last passes', () => {
+  assert.deepEqual(checkDraft(draft([{ component: 'email/header' }])), []);
+});
 
 test('checkDraft reports every bad block in one pass, each naming its block and field path', () => {
   const issues = checkDraft(draft([
