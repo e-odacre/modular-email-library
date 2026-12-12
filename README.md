@@ -59,8 +59,8 @@ The migration includes 116 components, 11 sections, 12 recipes, 13 themes, 3 gen
 
 ## Continue working
 
-Read the [session progress index](docs/progress.md) for dated work records and the
-next starting point. Add a dated record there at the end of each working session.
+Session logs (`docs/progress.md` and dated records in `docs/`) are kept on the local
+machine only and are gitignored. Read them locally for the next starting point.
 
 Edit shared email templates, themes, recipes, and brand content under `email-engine/`. Follow its [implementation rules](email-engine/CLAUDE.md), [architecture guide](email-engine/docs/architecture.md), and [brand collection guide](email-engine/docs/brand-collections.md). The original [migration handoff](email-engine/MIGRATION.md) is preserved as historical context; this README describes the completed integration.
 

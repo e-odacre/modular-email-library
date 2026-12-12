@@ -26,3 +26,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .env.before_lerd
+
+# Personal session logs stay local
+/docs/progress.md
+/docs/20[0-9][0-9]-*.md
