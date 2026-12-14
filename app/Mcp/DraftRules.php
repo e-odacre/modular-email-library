@@ -32,6 +32,24 @@ class DraftRules
         return self::refuse('draft_id', 'draft-exists', "There is no draft {$draftId}", 'a draft_id returned by an earlier add_block call');
     }
 
+    /** The position of a block by its permanent id, or null. */
+    public static function indexOf(array $nodes, string $blockId): ?int
+    {
+        $index = array_search($blockId, array_column($nodes, 'id'), true);
+
+        return $index === false ? null : $index;
+    }
+
+    public static function noBlock(EmailDraft $draft, string $path, string $blockId): Response
+    {
+        return self::refuse($path, 'block-exists', "Draft {$draft->id} has no block {$blockId}", array_column($draft->nodes, 'id'));
+    }
+
+    public static function footerFixed(string $path): Response
+    {
+        return self::refuse($path, 'footer-fixed', 'The footer cannot be moved or removed. It is always the last block', 'the id of any other block');
+    }
+
     /** null when the variant is fine, otherwise the refusal. */
     public static function checkVariant(EmailEngine $engine, string $component, ?string $variant): ?Response
     {

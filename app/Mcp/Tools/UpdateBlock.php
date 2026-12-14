@@ -27,9 +27,9 @@ class UpdateBlock extends Tool
             return DraftRules::noDraft($draftId);
         }
         $nodes = $draft->nodes;
-        $index = array_search($blockId, array_column($nodes, 'id'), true);
-        if ($index === false) {
-            return DraftRules::refuse('block_id', 'block-exists', "Draft {$draft->id} has no block {$blockId}", array_column($nodes, 'id'));
+        $index = DraftRules::indexOf($nodes, $blockId);
+        if ($index === null) {
+            return DraftRules::noBlock($draft, 'block_id', $blockId);
         }
         if (! DraftRules::isObject($changes)) {
             return DraftRules::refuse('data', 'data-shape', 'must be an object of the fields to change', 'an object such as {"label": "Shop the sale"}');
