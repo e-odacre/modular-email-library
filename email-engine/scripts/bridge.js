@@ -37,18 +37,41 @@ function inventory() {
   };
 }
 
+// Agent drafts are flat. Code, not the AI, puts each content-level block in its own layout/section,
+// so MJML can render it. One wrapper per top-level node keeps issue indexes pointing at the AI's own block.
+const WRAP = 'data.content[0].';
+function wrapContent(nodes) {
+  const registry = loadRegistry();
+  return (Array.isArray(nodes) ? nodes : []).map(node => {
+    const meta = node && registry.all().find(entry => entry.id === node.component)?.meta;
+    return meta?.level === 'content' ? { component: 'layout/section', data: { content: [node] } } : node;
+  });
+}
+function unwrapIssue(issue, nodes) {
+  if (nodes[issue.block?.index]?.component === 'layout/section' || !issue.path?.startsWith(WRAP)) return issue;
+  const strip = text => text.startsWith(WRAP) ? text.slice(WRAP.length) : text;
+  return { ...issue, block: { ...issue.block, component: nodes[issue.block.index]?.component }, path: strip(issue.path), text: strip(issue.text) };
+}
+
 async function execute(request) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) fail('Request must be an object.');
   const allowed = ['operation', 'kind', 'id', 'brand', 'theme', 'variant', 'mode', 'draft'];
   if (Object.keys(request).some(key => !allowed.includes(key))) fail('Unexpected request field.');
-  if (request.draft !== undefined && request.operation !== 'check-draft') fail('Unexpected request field.');
+  if (request.draft !== undefined && !['check-draft', 'preview-draft'].includes(request.operation)) fail('Unexpected request field.');
   if (request.operation === 'inventory') return inventory();
   // Checks submitted draft data with the stage 2 validator. Nothing renders and nothing is saved.
   if (request.operation === 'check-draft') {
     const { draft } = request;
     if (!draft || typeof draft !== 'object' || Array.isArray(draft) || !Array.isArray(draft.nodes)) fail('check-draft needs a draft with a nodes array.');
     if (!listBrands().includes(draft.brand) && !collections().some(collection => collection.id === draft.brand)) fail('Unknown brand.', 404);
-    return { issues: checkDraft({ brand: draft.brand, nodes: draft.nodes }) };
+    return { issues: checkDraft({ brand: draft.brand, nodes: wrapContent(draft.nodes) }).map(issue => unwrapIssue(issue, draft.nodes)) };
+  }
+  // Renders submitted draft data for a person to look at. renderDraft re-runs every rule first.
+  if (request.operation === 'preview-draft') {
+    const { draft } = request;
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) fail('preview-draft needs a draft.');
+    if (!listBrands().includes(draft.brand) && !collections().some(collection => collection.id === draft.brand)) fail('Unknown brand.', 404);
+    return renderDraft({ title: draft.title, brand: draft.brand, nodes: wrapContent(draft.nodes) }, { mode: 'draft' });
   }
   if (request.operation === 'collection') {
     if (!collections().some(collection => collection.id === request.brand)) fail('Unknown collection.', 404);

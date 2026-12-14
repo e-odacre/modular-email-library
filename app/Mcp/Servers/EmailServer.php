@@ -7,6 +7,7 @@ use App\Mcp\Tools\DescribeComponent;
 use App\Mcp\Tools\ListComponents;
 use App\Mcp\Tools\ListTemplates;
 use App\Mcp\Tools\MoveBlock;
+use App\Mcp\Tools\PreviewEmail;
 use App\Mcp\Tools\RemoveBlock;
 use App\Mcp\Tools\StartFromTemplate;
 use App\Mcp\Tools\UpdateBlock;
@@ -29,6 +30,7 @@ class EmailServer extends Server
         UpdateBlock::class,
         MoveBlock::class,
         RemoveBlock::class,
+        PreviewEmail::class,
     ];
 
     protected array $resources = [

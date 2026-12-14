@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Controllers\AgentPreviewController;
 use App\Http\Controllers\StudioController;
 use App\Http\Controllers\WorkflowController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Boost\Middleware\InjectBoost;
 
 Route::get('/', [StudioController::class, 'index'])->name('studio.home');
+// Signed: only a link preview_email handed out opens a draft, so draft ids cannot be guessed.
+Route::get('/agent-drafts/{draft}/preview', AgentPreviewController::class)
+    ->middleware('signed')->withoutMiddleware(InjectBoost::class)->name('agent.preview');
 Route::get('/{library}', [StudioController::class, 'index'])
     ->whereIn('library', ['emails', 'recipes', 'components', 'brands', 'drafts'])->name('studio.library');
 Route::get('/new-email', [WorkflowController::class, 'create'])->name('workflow.create');

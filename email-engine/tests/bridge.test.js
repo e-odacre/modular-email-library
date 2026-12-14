@@ -66,3 +66,29 @@ test('check-draft refuses an unknown brand and a draft on other operations', asy
   await assert.rejects(execute({ operation: 'check-draft', draft: { brand: 'nope', nodes: [] } }), /Unknown brand/);
   await assert.rejects(execute({ operation: 'inventory', draft: { brand: 'sanecotec', nodes: [] } }), /Unexpected request field/);
 });
+
+test('preview-draft renders submitted draft data to email HTML', async () => {
+  const result = await execute({ operation: 'preview-draft', draft: { title: 'Spring', brand: 'sanecotec', nodes: [
+    { id: 'b1', component: 'content/heading', data: { text: 'Spring sale' } },
+    { id: 'footer', component: 'email/footer', data: {} },
+  ] } });
+  assert.match(result.html, /Spring sale/);
+  assert.deepEqual(result.diagnostics.errors, []);
+});
+
+test('preview-draft refuses a draft that breaks a rule', async () => {
+  await assert.rejects(execute({ operation: 'preview-draft', draft: { title: 'Spring', brand: 'sanecotec', nodes: [
+    { component: 'content/button', data: { label: 'Go', href: 'https://shop-deals.biz' } },
+    { component: 'email/footer', data: {} },
+  ] } }), /shop-deals\.biz/);
+});
+
+test('check-draft wraps content-level blocks but reports paths on the block the AI sent', async () => {
+  const { issues } = await execute({ operation: 'check-draft', draft: { brand: 'sanecotec', nodes: [
+    { component: 'content/button', data: { label: 'Go', href: 'https://shop-deals.biz' } },
+    { component: 'email/footer', data: {} },
+  ] } });
+  assert.equal(issues.length, 1);
+  assert.deepEqual(issues[0].block, { index: 0, component: 'content/button' });
+  assert.equal(issues[0].path, 'data.href');
+});

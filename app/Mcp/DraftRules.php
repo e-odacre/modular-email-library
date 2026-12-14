@@ -92,6 +92,14 @@ class DraftRules
         return array_map(fn (array $n): array => ['data' => (object) ($n['data'] ?? [])] + $n, $nodes);
     }
 
+    /** The draft rendered to email HTML for a person to look at. The engine re-runs every rule and wraps content blocks. */
+    public static function render(EmailEngine $engine, EmailDraft $draft): string
+    {
+        return $engine->request(['operation' => 'preview-draft', 'draft' => [
+            'title' => $draft->title, 'brand' => $draft->brand, 'nodes' => self::forEngine($draft->nodes),
+        ]])['html'];
+    }
+
     /** What every successful change returns: the draft and its blocks in order. */
     public static function saved(EmailDraft $draft, array $extra = []): Response
     {
