@@ -10,7 +10,7 @@ const { loadBrand } = require('./lib/tokens');
 const { renderEmail, renderComponent, renderRecipe } = require('./lib/render');
 const { runChecks } = require('./lib/checks');
 const { loadCollection, renderCollectionItem, composeItem } = require('./lib/brand-collection');
-const { listDrafts, readDraft, renderDraft } = require('./lib/drafts');
+const { listDrafts, readDraft, renderDraft, checkDraft } = require('./lib/drafts');
 
 function fail(message, status = 422) {
   throw Object.assign(new Error(message), { status });
@@ -39,9 +39,17 @@ function inventory() {
 
 async function execute(request) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) fail('Request must be an object.');
-  const allowed = ['operation', 'kind', 'id', 'brand', 'theme', 'variant', 'mode'];
+  const allowed = ['operation', 'kind', 'id', 'brand', 'theme', 'variant', 'mode', 'draft'];
   if (Object.keys(request).some(key => !allowed.includes(key))) fail('Unexpected request field.');
+  if (request.draft !== undefined && request.operation !== 'check-draft') fail('Unexpected request field.');
   if (request.operation === 'inventory') return inventory();
+  // Checks submitted draft data with the stage 2 validator. Nothing renders and nothing is saved.
+  if (request.operation === 'check-draft') {
+    const { draft } = request;
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft) || !Array.isArray(draft.nodes)) fail('check-draft needs a draft with a nodes array.');
+    if (!listBrands().includes(draft.brand) && !collections().some(collection => collection.id === draft.brand)) fail('Unknown brand.', 404);
+    return { issues: checkDraft({ brand: draft.brand, nodes: draft.nodes }) };
+  }
   if (request.operation === 'collection') {
     if (!collections().some(collection => collection.id === request.brand)) fail('Unknown collection.', 404);
     const { catalog, placeholderIssues } = loadCollection(request.brand);

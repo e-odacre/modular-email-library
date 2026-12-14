@@ -44,3 +44,25 @@ test('draft and placeholder tokens cannot be exported as production', async () =
   await assert.rejects(execute({ operation: 'render', kind: 'email', id: 'flows/welcome', mode: 'production' }), /complete real brand tokens/);
   await assert.rejects(execute({ operation: 'render', kind: 'email', id: 'flows/welcome', brand: 'sanecotec', mode: 'production' }), /Unknown production token brand/);
 });
+
+test('check-draft returns no issues for a clean draft', async () => {
+  const result = await execute({ operation: 'check-draft', draft: { brand: 'sanecotec', nodes: [
+    { component: 'content/button', data: { label: 'Shop', href: 'https://sanecotec.com/shop' } },
+    { component: 'email/footer', data: {} },
+  ] } });
+  assert.deepEqual(result.issues, []);
+});
+
+test('check-draft returns structured issues and renders nothing', async () => {
+  const result = await execute({ operation: 'check-draft', draft: { brand: 'sanecotec', nodes: [
+    { component: 'content/button', data: { label: 'Shop', href: 'https://shop-deals.biz' } },
+    { component: 'email/footer', data: {} },
+  ] } });
+  assert.equal(result.html, undefined);
+  assert.deepEqual(result.issues.map(i => [i.block.index, i.path, i.rule]), [[0, 'data.href', 'link-host']]);
+});
+
+test('check-draft refuses an unknown brand and a draft on other operations', async () => {
+  await assert.rejects(execute({ operation: 'check-draft', draft: { brand: 'nope', nodes: [] } }), /Unknown brand/);
+  await assert.rejects(execute({ operation: 'inventory', draft: { brand: 'sanecotec', nodes: [] } }), /Unexpected request field/);
+});

@@ -6,6 +6,9 @@ return [
     'timeout' => (int) env('EMAIL_RENDER_TIMEOUT', 120),
     'cache_store' => env('EMAIL_CACHE_STORE', 'file'),
 
+    // The brand AI-built drafts belong to. Its allowed link hosts apply to every add_block call.
+    'agent_brand' => env('EMAIL_AGENT_BRAND', 'sanecotec'),
+
     // The only components the AI may see or add, through the MCP tools.
     // Widen one line at a time, after FAILURES.md shows a block is safe.
     'agent_components' => [
