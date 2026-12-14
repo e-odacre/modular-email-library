@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\DescribeComponent;
 use App\Mcp\Tools\ListComponents;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -15,6 +16,7 @@ class EmailServer extends Server
 {
     protected array $tools = [
         ListComponents::class,
+        DescribeComponent::class,
     ];
 
     protected array $resources = [
