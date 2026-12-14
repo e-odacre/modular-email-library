@@ -5,4 +5,14 @@ return [
     'node_binary' => env('EMAIL_NODE_BINARY', 'node'),
     'timeout' => (int) env('EMAIL_RENDER_TIMEOUT', 120),
     'cache_store' => env('EMAIL_CACHE_STORE', 'file'),
+
+    // The only components the AI may see or add, through the MCP tools.
+    // Widen one line at a time, after FAILURES.md shows a block is safe.
+    'agent_components' => [
+        'email/header',
+        'content/heading',
+        'content/text',
+        'content/button',
+        'email/footer',
+    ],
 ];
