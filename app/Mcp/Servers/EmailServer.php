@@ -5,6 +5,7 @@ namespace App\Mcp\Servers;
 use App\Mcp\Tools\AddBlock;
 use App\Mcp\Tools\DescribeComponent;
 use App\Mcp\Tools\ListComponents;
+use App\Mcp\Tools\UpdateBlock;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -19,6 +20,7 @@ class EmailServer extends Server
         ListComponents::class,
         DescribeComponent::class,
         AddBlock::class,
+        UpdateBlock::class,
     ];
 
     protected array $resources = [

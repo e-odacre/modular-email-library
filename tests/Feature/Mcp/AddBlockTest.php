@@ -97,4 +97,25 @@ class AddBlockTest extends TestCase
 
         $this->assertArrayNotHasKey('settings', EmailDraft::first()->nodes[0]);
     }
+
+    public function test_the_new_blocks_can_be_added(): void
+    {
+        EmailServer::tool(AddBlock::class, ['component' => 'hero/standard', 'data' => ['headline' => 'Spring sale']])->assertOk();
+        EmailServer::tool(AddBlock::class, ['draft_id' => 1, 'component' => 'layout/divider', 'data' => [], 'variant' => 'dashed'])->assertOk();
+
+        $this->assertSame(['hero/standard', 'layout/divider', 'email/footer'], $this->components(EmailDraft::first()));
+    }
+
+    public function test_each_block_gets_a_permanent_id_and_errors_name_it(): void
+    {
+        EmailServer::tool(AddBlock::class, ['component' => 'content/heading', 'data' => ['text' => 'Hi']])
+            ->assertSee(['"block_id":"b1"', '"id":"footer"']);
+        EmailServer::tool(AddBlock::class, ['draft_id' => 1, 'component' => 'content/button', 'data' => self::BUTTON])
+            ->assertSee('"block_id":"b2"');
+        EmailServer::tool(AddBlock::class, ['draft_id' => 1, 'component' => 'content/button', 'data' => ['label' => 'Go', 'href' => 'https://shop-deals.biz']])
+            ->assertHasErrors()
+            ->assertSee('"block":{"id":"b3","component":"content/button"}');
+
+        $this->assertSame(['b1', 'b2', 'footer'], array_column(EmailDraft::first()->nodes, 'id'));
+    }
 }

@@ -11,11 +11,15 @@ return [
 
     // The only components the AI may see or add, through the MCP tools.
     // Widen one line at a time, after FAILURES.md shows a block is safe.
+    // No block with a slot (blocks nested inside it) or richtext field until nested blocks are checked too.
     'agent_components' => [
         'email/header',
         'content/heading',
         'content/text',
         'content/button',
+        'hero/standard',
+        'commerce/product-card',
+        'layout/divider',
         'email/footer',
     ],
 ];
