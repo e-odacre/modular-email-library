@@ -5,8 +5,10 @@ namespace App\Mcp\Servers;
 use App\Mcp\Tools\AddBlock;
 use App\Mcp\Tools\DescribeComponent;
 use App\Mcp\Tools\ListComponents;
+use App\Mcp\Tools\ListTemplates;
 use App\Mcp\Tools\MoveBlock;
 use App\Mcp\Tools\RemoveBlock;
+use App\Mcp\Tools\StartFromTemplate;
 use App\Mcp\Tools\UpdateBlock;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -21,6 +23,8 @@ class EmailServer extends Server
     protected array $tools = [
         ListComponents::class,
         DescribeComponent::class,
+        ListTemplates::class,
+        StartFromTemplate::class,
         AddBlock::class,
         UpdateBlock::class,
         MoveBlock::class,
